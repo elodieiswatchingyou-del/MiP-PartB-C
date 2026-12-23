@@ -12,6 +12,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class MiPPartBC extends JavaPlugin implements Listener, CommandExecutor {
     private static final int ROUND_SECONDS=360;
@@ -118,7 +119,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         p.sendMessage(ChatColor.YELLOW+"请在聊天栏输入目标"+(isPressure?"压力（kPa）":"浓度（%）")+"数值。输入 cancel 取消。");
         pendingInput.put(p.getUniqueId(),isPressure);
     }
-    private final Map<UUID,Boolean> pendingInput=new HashMap<>();
+    private final Map<UUID,Boolean> pendingInput=new ConcurrentHashMap<>();
     @EventHandler public void onChat(org.bukkit.event.player.AsyncPlayerChatEvent e) {
         Boolean isPressure=pendingInput.remove(e.getPlayer().getUniqueId());
         if(isPressure==null) return;
@@ -154,7 +155,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
                 ticker=Bukkit.getScheduler().runTaskTimer(this,()->{
                     if(!running)return;
                     remaining--;
-                    if(remaining==480||remaining==300||remaining==180||remaining==60||remaining==30||remaining==10) Bukkit.broadcastMessage("[系统广播] 紧急处置剩余时间："+format(remaining)+"。");
+                    if(remaining==300||remaining==180||remaining==60||remaining==30||remaining==10) Bukkit.broadcastMessage("[系统广播] 紧急处置剩余时间："+format(remaining)+"。");
                     if(remaining<=0){ running=false; failed=true; Bukkit.broadcastMessage("§c紧急处置失败：程序超时，所有操作权限已锁定。"); if(ticker!=null)ticker.cancel(); }
                 },20L,20L);
                 s.sendMessage("六分钟紧急处置程序已启动。");
