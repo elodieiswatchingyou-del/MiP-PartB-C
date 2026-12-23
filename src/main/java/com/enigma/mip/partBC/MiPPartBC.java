@@ -412,9 +412,18 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
             return;
         }
         if (success || failed) resetState();
-        if (parseLocation(getConfig().getString("stations.monitor")) == null || parseLocation(getConfig().getString("stations.operator")) == null) {
-            sender.sendMessage(ChatColor.RED + "请先绑定 B 监控终端和 C 操作终端。");
+        if (parseLocation(getConfig().getString("stations.monitor")) == null
+            || parseLocation(getConfig().getString("stations.operator")) == null) {
+            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：B 监控终端或 C 操作终端尚未完成管理员设置。");
             return;
+        }
+        String[] requiredButtons = {"stations.bind-monitor", "stations.bind-operator", "stations.start"};
+        for (String buttonPath : requiredButtons) {
+            Location buttonLocation = parseLocation(getConfig().getString(buttonPath));
+            if (buttonLocation == null || !isButton(buttonLocation.getBlock())) {
+                sender.sendMessage(ChatColor.RED + "[系统] 无法启动：" + buttonPath + " 尚未正确绑定实体按钮。");
+                return;
+            }
         }
         UUID monitorId = roleHolder(Role.MONITOR);
         UUID operatorId = roleHolder(Role.OPERATOR);
