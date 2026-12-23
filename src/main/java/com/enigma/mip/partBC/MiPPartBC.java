@@ -348,7 +348,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
             return;
         }
         if (success || failed) resetState();
-        if (getConfig().getString("stations.monitor") == null || getConfig().getString("stations.operator") == null) {
+        if (parseLocation(getConfig().getString("stations.monitor")) == null || parseLocation(getConfig().getString("stations.operator")) == null) {
             sender.sendMessage(ChatColor.RED + "请先绑定 B 监控终端和 C 操作终端。");
             return;
         }
