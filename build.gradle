@@ -3,12 +3,23 @@ plugins {
 }
 
 group = 'com.enigma.mip'
-version = '1.0.0'
+version = '1.0.1'
 
-repositories { mavenCentral(); maven { url = 'https://repo.papermc.io/repository/maven-public/' } }
+repositories {
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    // Google-hosted Maven Central mirror reduces intermittent Maven Central 429 responses in CI.
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+    mavenCentral()
+}
 
-dependencies { compileOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT' }
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT'
+}
 
-java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
 
-processResources { filesMatching('plugin.yml') { expand(version: project.version) } }
+processResources {
+    filesMatching('plugin.yml') { expand(version: project.version) }
+}
