@@ -7,7 +7,7 @@ description: MIP monitoring and operator stations (B/C).
 commands:
   mipbc:
     description: Configure and control the MIP B/C puzzle.
-    usage: /mipbc <start|stop|reset|monitor|console|status|reload>
+    usage: /mipbc <start|stop|reset|monitor|console|setmonitor|setconsole|setstart|role|status|reload>
     permission: mipbc.admin
 permissions:
   mipbc.admin:
