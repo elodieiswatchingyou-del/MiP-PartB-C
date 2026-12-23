@@ -82,7 +82,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         if (bindMonitor != null && !bindMonitor.isBlank() && bindMonitor.equals(here)) {
             e.setCancelled(true);
             if (!isButton(e.getClickedBlock())) {
-                p.sendMessage(ChatColor.RED + "[系统] B 身份绑定方块已不再是按钮，请管理员重新绑定。");
+                p.sendMessage(ChatColor.RED + "[系统] 监控员身份绑定按钮已不再是按钮，请管理员重新绑定。");
                 return;
             }
             if (running) {
@@ -97,7 +97,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         if (bindOperator != null && !bindOperator.isBlank() && bindOperator.equals(here)) {
             e.setCancelled(true);
             if (!isButton(e.getClickedBlock())) {
-                p.sendMessage(ChatColor.RED + "[系统] C 身份绑定方块已不再是按钮，请管理员重新绑定。");
+                p.sendMessage(ChatColor.RED + "[系统] 操作员身份绑定按钮已不再是按钮，请管理员重新绑定。");
                 return;
             }
             if (running) {
@@ -151,11 +151,11 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         UUID id = p.getUniqueId();
         Role current = playerRoles.get(id);
         if (current == role) {
-            p.sendMessage(ChatColor.YELLOW + "[系统] 你的身份已经绑定为 " + roleLabel(role) + "。");
+            sendRoleIntroduction(p, role);
             return;
         }
         if (current != null) {
-            p.sendMessage(ChatColor.RED + "[系统] 你已经绑定了另一身份，不能同时担任 B 和 C。");
+            p.sendMessage(ChatColor.RED + "[系统] 你已登记为另一岗位，不能同时担任监控员和操作员。");
             return;
         }
         UUID occupied = roleHolder(role);
@@ -167,11 +167,25 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         playerRoles.put(id, role);
         getConfig().set("roles." + id, role.name());
         saveConfig();
-        p.sendMessage(ChatColor.GREEN + "[系统] 身份绑定成功：你现在是 " + roleLabel(role) + "。");
+        sendRoleIntroduction(p, role);
     }
 
     private String roleLabel(Role role) {
-        return role == Role.MONITOR ? "B 监控员" : "C 操作员";
+        return role == Role.MONITOR ? "监控员" : "操作员";
+    }
+
+    private void sendRoleIntroduction(Player p, Role role) {
+        if (role == Role.MONITOR) {
+            p.sendMessage(ChatColor.GOLD + ChatColor.BOLD.toString() + "监控员");
+            p.sendMessage(ChatColor.GREEN + "身份绑定成功，你已登记为监控员。");
+            p.sendMessage("你的职责是持续监控系统运行状态，观察各项实时数据，并将重要信息及时反馈给操作员，协助其判断当前系统状况。");
+            p.sendMessage("请点击前方的电视，判断当前系统状况。");
+        } else {
+            p.sendMessage(ChatColor.GOLD + ChatColor.BOLD.toString() + "操作员");
+            p.sendMessage(ChatColor.GREEN + "身份绑定成功，你已登记为操作员。");
+            p.sendMessage("你的职责是根据档案查询者提供的操作顺序，以及监控员反馈的实时系统信息，执行各项设备操作。请点击前方的系统操作台，进入控制界面。");
+            p.sendMessage(ChatColor.YELLOW + "注意：操作前请确认档案查询者提供的指令，并结合监控员反馈的信息判断当前系统状态。错误操作可能影响后续流程。");
+        }
     }
 
     private boolean allowed(Player p, Role role) {
@@ -428,27 +442,27 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         UUID monitorId = roleHolder(Role.MONITOR);
         UUID operatorId = roleHolder(Role.OPERATOR);
         if (monitorId == null && operatorId == null) {
-            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：B 监控员与 C 操作员都尚未完成身份绑定。");
+            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：监控员与操作员都尚未完成身份绑定。");
             return;
         }
         if (monitorId == null) {
-            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：B 监控员尚未完成身份绑定。");
+            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：监控员尚未完成身份绑定。");
             return;
         }
         if (operatorId == null) {
-            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：C 操作员尚未完成身份绑定。");
+            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：操作员尚未完成身份绑定。");
             return;
         }
         if (monitorId.equals(operatorId)) {
-            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：B 与 C 必须由两名不同玩家担任。");
+            sender.sendMessage(ChatColor.RED + "[系统] 无法启动：监控员与操作员必须由两名不同玩家担任。");
             return;
         }
         Player monitorPlayer = Bukkit.getPlayer(monitorId);
         Player operatorPlayer = Bukkit.getPlayer(operatorId);
         if (monitorPlayer == null || operatorPlayer == null) {
             String missing = monitorPlayer == null && operatorPlayer == null
-                ? "B 监控员与 C 操作员均不在线"
-                : monitorPlayer == null ? "B 监控员不在线" : "C 操作员不在线";
+                ? "监控员与操作员均不在线"
+                : monitorPlayer == null ? "监控员不在线" : "操作员不在线";
             sender.sendMessage(ChatColor.RED + "[系统] 无法启动：" + missing + "。请两名玩家同时在线后再试。");
             return;
         }
@@ -547,7 +561,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
                 playerRoles.clear();
                 getConfig().set("roles", null);
                 saveConfig();
-                sender.sendMessage(ChatColor.GREEN + "B/C 身份绑定已清空。");
+                sender.sendMessage(ChatColor.GREEN + "监控员/操作员身份绑定已清空。");
             }
             case "reload" -> {
                 reloadConfig();
