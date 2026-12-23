@@ -5,6 +5,7 @@ import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -27,6 +28,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
     @Override public void onEnable() {
         getServer().getPluginManager().registerEvents(this,this);
         Objects.requireNonNull(getCommand("mipbc")).setExecutor(this);
+        loadRoles();
         getLogger().info("MiP-PartB-C enabled. Round length: 360 seconds.");
     }
     @Override public void onDisable() { if(ticker!=null) ticker.cancel(); }
@@ -47,9 +49,9 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         Inventory inv=Bukkit.createInventory(null,27,ChatColor.DARK_AQUA+"应急监控终端");
         set(inv,10,Material.IRON_TRAPDOOR,"外部进气："+(ventOpen?"开启":"已关闭"));
         set(inv,11,Material.BARREL,"管道压力："+(depressurized?"已释放":"未释放"));
-        set(inv,12,Material.FAN,"内部循环："+(circulationStable?"已稳定":circulation?"运行中":"未启动"));
+        set(inv,12,Material.COMPARATOR,"内部循环："+(circulationStable?"已稳定":circulation?"运行中":"未启动"));
         set(inv,13,Material.POTION,"药剂供给："+(supplyDone?"已完成":supply?"进行中":"待机"));
-        set(inv,14,Material.GAUGE,"当前压力："+String.format(Locale.US,"%.0f kPa",pressure));
+        set(inv,14,Material.COMPASS,"当前压力："+String.format(Locale.US,"%.0f kPa",pressure));
         set(inv,15,Material.GLASS_BOTTLE,"当前浓度："+String.format(Locale.US,"%.0f%%",concentration));
         set(inv,16,Material.IRON_DOOR,"隔离区域："+(isolated?"已封闭":"未封闭"));
         set(inv,22,Material.CLOCK,"剩余时间："+format(remaining));
@@ -60,7 +62,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         Inventory inv=Bukkit.createInventory(null,27,ChatColor.DARK_RED+"应急操作终端");
         set(inv,10,Material.IRON_TRAPDOOR,"关闭外部进气");
         set(inv,11,Material.BARREL,"管道泄压");
-        set(inv,12,Material.FAN,"启动内部循环");
+        set(inv,12,Material.COMPARATOR,"启动内部循环");
         set(inv,13,Material.POTION,"启动药剂供给");
         set(inv,14,Material.ANVIL,"调整压力");
         set(inv,15,Material.GLASS_BOTTLE,"调整浓度");
