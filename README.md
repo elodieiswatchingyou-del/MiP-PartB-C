@@ -1,44 +1,54 @@
 # MiP-PartB-C
 
-Paper plugin for the MIP monitoring station (B) and operator station (C).
+Paper plugin prototype for the MIP monitoring station (B) and operator station (C).
 
 ## Build
 
-Requires Java 21 and Gradle. Run:
+Requires Java 21 and Gradle:
 
 ```bash
 gradle build
 ```
 
-The plugin jar is created in `build/libs/`.
+The jar is generated in `build/libs/`.
 
 ## Compatibility
 
-Targets Paper API 1.21.1. Compatibility with a hybrid NeoForge/Paper server must be verified on the actual server build; it is not guaranteed by compilation against Paper.
+Targets Paper API 1.21.1. A NeoForge/Paper hybrid server is not guaranteed to be compatible; test on the exact server distribution.
 
-## Commands
+## Setup
 
-- `/mipbc start` — start a 6-minute (360-second) round.
-- `/mipbc stop` — stop the timer.
-- `/mipbc reset` — reset all device state.
-- `/mipbc status` — show current state.
-- `/mipbc setmonitor` — bind the block under the admin to B's terminal.
-- `/mipbc setconsole` — bind the block under the admin to C's terminal.
-- `/mipbc role <monitor|operator> <player>` — assign a role.
-- `/mipbc monitor` and `/mipbc console` — open the respective interface as an admin.
+1. Install the jar in the server's `plugins` folder and restart.
+2. As an admin, look directly at the block that should act as B's monitor terminal and run `/mipbc setmonitor`.
+3. Look at C's operator terminal block and run `/mipbc setconsole`.
+4. Look at a physical Minecraft button and run `/mipbc setstart`. Pressing this button starts the six-minute round.
+5. Assign the two online players:
+   - `/mipbc role monitor <player>`
+   - `/mipbc role operator <player>`
+6. The start button checks that both roles are online and both terminal blocks are bound before starting.
 
-## Current prototype scope
+You can also start the round with `/mipbc start` as an admin. Use `/mipbc reset` to reset the puzzle and `/mipbc status` to inspect it.
 
-- Server-side six-minute timer and shared device state.
-- Prerequisite validation: depressurize before closing intake; close intake before circulation; stabilize circulation before supply; finish supply before release.
-- Manual target inputs: 120 kPa and 80%.
-- Failed actions do not mutate puzzle state.
-- Role assignment is persisted in the plugin config.
+## Player interfaces
 
-## Known limitations before live deployment
+- B can open the monitor interface only if assigned the MONITOR role. It refreshes once per second and shows the precise countdown and current device readings.
+- C can open the operator interface only if assigned the OPERATOR role. It shows controls, not the monitor's private display.
+- Each player gets an individual inventory GUI. B and C can keep their different screens open at the same time.
+- Numeric pressure/concentration entry is through chat; the operator GUI reopens after the value is entered.
 
-- The monitor inventory is currently a snapshot when opened; automatic live refresh still needs implementation.
-- The isolation state is currently initialized as closed and has no operator action; bind it to the map's actual door/region state before gameplay.
-- The round timer and device state are currently in memory and reset on server restart.
-- Chat input is used for numeric calibration; a dedicated anvil/sign-style input UI may be preferable.
-- Build and in-game testing are still required on the target server.
+## Current puzzle logic
+
+- Six-minute (360-second) timer.
+- Depressurize before closing external intake.
+- Close external intake before starting internal circulation.
+- Circulation must stabilize before supply.
+- Supply must finish before release.
+- Calibration targets are 120 kPa and 80%.
+- The operator can register that the isolation area is sealed.
+- Failed actions do not change device state.
+
+## Known limitations
+
+- The isolation confirmation is currently a manual operator confirmation, not linked to a WorldGuard region or actual door state.
+- Timer and puzzle state are in memory and reset on server restart.
+- The build workflow must complete successfully before treating the JAR as verified. Hybrid-server compatibility and in-game testing remain outstanding.
