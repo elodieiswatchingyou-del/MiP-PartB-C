@@ -43,6 +43,8 @@ Admin commands:
 
 - Only the assigned **监控员** can open the monitor interface. It refreshes once per second and shows the precise countdown and current device readings.
 - Only the assigned **操作员** can open the operator interface. It shows controls, not the monitor's private display.
+- The eight operator controls are shuffled into random positions across the 27-slot GUI whenever it opens; their positions do not reveal the required sequence.
+- Operation progress, success/failure details, circulation/supply completion, and calibration results are sent privately to the **监控员**. The operator receives only a generic submission acknowledgement and must rely on the monitor's reports.
 - Each player gets an individual inventory GUI. B and C can keep their different screens open at the same time.
 - Numeric pressure/concentration entry is through chat; the operator GUI reopens after the value is entered.
 
