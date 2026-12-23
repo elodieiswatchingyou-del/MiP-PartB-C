@@ -24,6 +24,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
 
     private final Map<UUID, Role> playerRoles = new HashMap<>();
     private final Map<UUID, Boolean> pendingInput = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<Integer, OperatorAction>> operatorLayouts = new HashMap<>();
     private BukkitTask ticker;
     private BukkitTask liveRefresh;
     private boolean running, failed, success;
@@ -34,6 +35,10 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
     private boolean pressureSet, concentrationSet;
 
     private enum Role { MONITOR, OPERATOR }
+    private enum OperatorAction {
+        CLOSE_VENT, DEPRESSURIZE, START_CIRCULATION, START_SUPPLY,
+        SET_PRESSURE, SET_CONCENTRATION, CONFIRM_ISOLATION, RELEASE
+    }
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -218,20 +223,36 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
     private void openOperator(Player p) {
         if (!allowed(p, Role.OPERATOR)) return;
         Inventory inv = Bukkit.createInventory(null, 27, OPERATOR_TITLE);
-        renderOperator(inv);
+        Map<Integer, OperatorAction> layout = createOperatorLayout();
+        operatorLayouts.put(p.getUniqueId(), layout);
+        renderOperator(inv, layout);
         p.openInventory(inv);
     }
 
-    private void renderOperator(Inventory inv) {
-        set(inv, 10, Material.IRON_TRAPDOOR, "关闭外部进气");
-        set(inv, 11, Material.BARREL, "管道泄压");
-        set(inv, 12, Material.COMPARATOR, "启动内部循环");
-        set(inv, 13, Material.POTION, "启动药剂供给");
-        set(inv, 14, Material.ANVIL, "调整压力");
-        set(inv, 15, Material.GLASS_BOTTLE, "调整浓度");
-        set(inv, 16, Material.IRON_DOOR, "确认隔离区域已封闭");
-        set(inv, 22, Material.REDSTONE_BLOCK, "启动紧急喷洒");
-        set(inv, 26, Material.PAPER, "操作反馈请查看聊天栏");
+    private Map<Integer, OperatorAction> createOperatorLayout() {
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < 27; i++) slots.add(i);
+        Collections.shuffle(slots);
+        OperatorAction[] actions = OperatorAction.values();
+        Map<Integer, OperatorAction> layout = new HashMap<>();
+        for (int i = 0; i < actions.length; i++) layout.put(slots.get(i), actions[i]);
+        return layout;
+    }
+
+    private void renderOperator(Inventory inv, Map<Integer, OperatorAction> layout) {
+        inv.clear();
+        for (Map.Entry<Integer, OperatorAction> entry : layout.entrySet()) {
+            switch (entry.getValue()) {
+                case CLOSE_VENT -> set(inv, entry.getKey(), Material.IRON_TRAPDOOR, "关闭外部进气");
+                case DEPRESSURIZE -> set(inv, entry.getKey(), Material.BARREL, "管道泄压");
+                case START_CIRCULATION -> set(inv, entry.getKey(), Material.COMPARATOR, "启动内部循环");
+                case START_SUPPLY -> set(inv, entry.getKey(), Material.POTION, "启动药剂供给");
+                case SET_PRESSURE -> set(inv, entry.getKey(), Material.ANVIL, "调整压力");
+                case SET_CONCENTRATION -> set(inv, entry.getKey(), Material.GLASS_BOTTLE, "调整浓度");
+                case CONFIRM_ISOLATION -> set(inv, entry.getKey(), Material.IRON_DOOR, "确认隔离区域已封闭");
+                case RELEASE -> set(inv, entry.getKey(), Material.REDSTONE_BLOCK, "启动紧急喷洒");
+            }
+        }
     }
 
     private void set(Inventory inv, int slot, Material material, String name) {
@@ -261,21 +282,25 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         if (!title.equals(ChatColor.stripColor(OPERATOR_TITLE))) return;
         if (!running || failed || success || !allowed(p, Role.OPERATOR)) return;
 
-        switch (e.getRawSlot()) {
-            case 10 -> closeVent(p);
-            case 11 -> depressurize(p);
-            case 12 -> startCirculation(p);
-            case 13 -> startSupply(p);
-            case 14 -> askNumber(p, true);
-            case 15 -> askNumber(p, false);
-            case 16 -> confirmIsolation(p);
-            case 22 -> release(p);
-            default -> { }
+        Map<Integer, OperatorAction> layout = operatorLayouts.get(p.getUniqueId());
+        OperatorAction action = layout == null ? null : layout.get(e.getRawSlot());
+        if (action == null) return;
+
+        switch (action) {
+            case CLOSE_VENT -> closeVent(p);
+            case DEPRESSURIZE -> depressurize(p);
+            case START_CIRCULATION -> startCirculation(p);
+            case START_SUPPLY -> startSupply(p);
+            case SET_PRESSURE -> askNumber(p, true);
+            case SET_CONCENTRATION -> askNumber(p, false);
+            case CONFIRM_ISOLATION -> confirmIsolation(p);
+            case RELEASE -> release(p);
         }
         if (p.isOnline() && !pendingInput.containsKey(p.getUniqueId())) {
             Bukkit.getScheduler().runTask(this, () -> {
                 if (p.isOnline() && ChatColor.stripColor(p.getOpenInventory().getTitle()).equals(ChatColor.stripColor(OPERATOR_TITLE))) {
-                    renderOperator(p.getOpenInventory().getTopInventory());
+                    Map<Integer, OperatorAction> currentLayout = operatorLayouts.get(p.getUniqueId());
+                    if (currentLayout != null) renderOperator(p.getOpenInventory().getTopInventory(), currentLayout);
                 }
             });
         }
@@ -283,72 +308,84 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
 
     private void closeVent(Player p) {
         if (!depressurized) {
-            p.sendMessage(ChatColor.RED + "[操作失败] 管道内部压力尚未释放。");
+            reportMonitor("关闭外部进气阀失败：管道内部压力尚未释放。");
+            acknowledgeOperator(p);
             return;
         }
         ventOpen = false;
-        p.sendMessage(ChatColor.GREEN + "[操作成功] 外部进气阀已关闭。");
-        broadcast("[系统广播] 外部气体隔离程序已完成。");
+        reportMonitor("外部进气阀已关闭，外部气体隔离程序完成。");
+        acknowledgeOperator(p);
     }
 
     private void depressurize(Player p) {
         if (!ventOpen) {
-            p.sendMessage(ChatColor.RED + "[操作失败] 外部进气阀已关闭，无需重复泄压。");
+            reportMonitor("管道泄压未执行：外部进气阀已经关闭。");
+            acknowledgeOperator(p);
             return;
         }
         depressurized = true;
-        p.sendMessage(ChatColor.GREEN + "[操作成功] 管道压力已释放至安全范围。");
+        reportMonitor("管道压力已释放至安全范围。");
+        acknowledgeOperator(p);
     }
 
     private void startCirculation(Player p) {
         if (ventOpen) {
-            p.sendMessage(ChatColor.RED + "[操作失败] 外部进气尚未关闭。");
+            reportMonitor("内部循环启动失败：外部进气尚未关闭。");
+            acknowledgeOperator(p);
             return;
         }
         if (circulationStable) {
-            p.sendMessage("内部循环已稳定。");
+            reportMonitor("内部循环已经处于稳定状态。");
+            acknowledgeOperator(p);
             return;
         }
         if (circulation) {
-            p.sendMessage("内部循环正在稳定，请稍候。");
+            reportMonitor("内部循环正在稳定，请稍候。");
+            acknowledgeOperator(p);
             return;
         }
         circulation = true;
-        p.sendMessage("内部循环系统已启动，正在等待稳定……");
+        reportMonitor("内部循环系统已启动，正在等待稳定……");
+        acknowledgeOperator(p);
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (running && !failed && !success) {
                 circulationStable = true;
-                broadcast("[系统广播] 内部循环系统已达到稳定状态。");
+                reportMonitor("内部循环系统已达到稳定状态。");
             }
         }, 100L);
     }
 
     private void startSupply(Player p) {
         if (!circulationStable) {
-            p.sendMessage(ChatColor.RED + "[操作失败] 内部循环尚未达到稳定状态。");
+            reportMonitor("药剂供给启动失败：内部循环尚未达到稳定状态。");
+            acknowledgeOperator(p);
             return;
         }
         if (supplyDone) {
-            p.sendMessage("药剂供给已完成。");
+            reportMonitor("药剂供给已经完成。");
+            acknowledgeOperator(p);
             return;
         }
         if (supply) {
-            p.sendMessage("药剂供给正在进行，请稍候。");
+            reportMonitor("药剂供给正在进行，请稍候。");
+            acknowledgeOperator(p);
             return;
         }
         supply = true;
-        p.sendMessage("药剂供给系统已启动，请等待完成。");
+        reportMonitor("药剂供给系统已启动，正在执行……");
+        acknowledgeOperator(p);
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (running && !failed && !success) {
                 supplyDone = true;
-                broadcast("[系统广播] 镇静剂供给程序已完成。");
+                reportMonitor("镇静剂供给程序已完成。");
             }
         }, 100L);
     }
 
     private void confirmIsolation(Player p) {
         isolated = true;
-        p.sendMessage(ChatColor.GREEN + "[操作成功] 已登记隔离区域封闭状态。");
+        reportMonitor("操作员已登记隔离区域封闭状态。");
+        acknowledgeOperator(p);
     }
 
     private void askNumber(Player p, boolean isPressure) {
@@ -389,15 +426,18 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
                 concentrationSet = Math.abs(value - 80.0) < 0.001;
             }
             boolean accepted = isPressure ? pressureSet : concentrationSet;
-            player.sendMessage(accepted ? ChatColor.GREEN + "参数已接受。" : ChatColor.RED + "参数校准未通过，请重新检查输入参数。");
-            if (pressureSet && concentrationSet) broadcast("[系统广播] 喷洒参数校准已完成。");
+            reportMonitor((isPressure ? "压力" : "浓度") + "输入值：" + value
+                + (accepted ? "，校准通过。" : "，校准未通过，需要重新输入。"));
+            acknowledgeOperator(player);
+            if (pressureSet && concentrationSet) reportMonitor("喷洒参数校准已完成。");
             if (player.isOnline() && running && !failed && !success) openOperator(player);
         });
     }
 
     private void release(Player p) {
         if (ventOpen || !circulationStable || !supplyDone || !pressureSet || !concentrationSet || !isolated) {
-            p.sendMessage(ChatColor.RED + "[操作失败] 喷洒前置条件未全部满足。请与监控员确认设备状态及隔离条件。");
+            reportMonitor("最终释放请求未通过：喷洒前置条件尚未全部满足。");
+            acknowledgeOperator(p);
             return;
         }
         success = true;
@@ -418,6 +458,18 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
     }
 
     private void broadcast(String message) { Bukkit.broadcastMessage(message); }
+
+    private void reportMonitor(String message) {
+        UUID monitorId = roleHolder(Role.MONITOR);
+        Player monitor = monitorId == null ? null : Bukkit.getPlayer(monitorId);
+        if (monitor != null && monitor.isOnline()) {
+            monitor.sendMessage(ChatColor.AQUA + "[监控反馈] " + ChatColor.WHITE + message);
+        }
+    }
+
+    private void acknowledgeOperator(Player p) {
+        p.sendMessage(ChatColor.GRAY + "[系统] 操作指令已提交，请等待监控员反馈。");
+    }
     private String format(int seconds) { return String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60); }
 
     private void startRound(CommandSender sender) {
@@ -503,6 +555,7 @@ public final class MiPPartBC extends JavaPlugin implements Listener, CommandExec
         pressureSet = false;
         concentrationSet = false;
         pendingInput.clear();
+        operatorLayouts.clear();
         if (ticker != null) ticker.cancel();
     }
 
