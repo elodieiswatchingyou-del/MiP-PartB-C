@@ -1,0 +1,9 @@
+# MIP Part B/C station bindings.
+# Use /mipbc setmonitor, /mipbc setconsole and /mipbc setstart in-game.
+stations:
+  monitor: ""
+  operator: ""
+  start: ""
+
+# Player UUID -> MONITOR or OPERATOR. Managed by /mipbc role.
+roles: {}
